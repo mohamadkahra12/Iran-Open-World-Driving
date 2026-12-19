@@ -1,0 +1,29 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: barichello/godot-ci:4.3
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Prepare build folder
+        run: mkdir -p build
+
+      - name: Import project
+        run: godot --headless --editor --path . --quit
+
+      - name: Build APK
+        run: godot --headless --path . --export-debug "Android" build/Iran-Open-World-Driving.apk
+
+      - name: Save APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Iran-Driving-APK
+          path: build/Iran-Open-World-Driving.apk
