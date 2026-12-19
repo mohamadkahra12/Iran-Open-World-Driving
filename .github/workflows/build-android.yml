@@ -8,10 +8,6 @@ jobs:
   build:
     runs-on: ubuntu-22.04
 
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
-      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
-
     steps:
       - name: Download project
         uses: actions/checkout@v4
@@ -22,37 +18,29 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android SDK
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Accept Android licenses
         run: |
-          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          yes | sdkmanager --licenses || true
 
-          wget -q https://dl.google.com/android/repository/commandlinetools-linux-12266719_latest.zip -O tools.zip
-
-          unzip -q tools.zip -d /tmp/android-tools
-
-          mv /tmp/android-tools/cmdline-tools "$ANDROID_HOME/cmdline-tools/latest"
-
-          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
-
-      - name: Accept SDK licenses
+      - name: Install Android packages
         run: |
-          set +o pipefail
-          yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses
-          true
-
-      - name: Install SDK packages
-        run: |
-          sdkmanager --sdk_root="$ANDROID_HOME" \
-            "platform-tools" \
+          sdkmanager "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0"
 
-      - name: Create Android debug keystore
+      - name: Start and test ADB
+        run: |
+          adb start-server
+          adb devices
+          adb version
+
+      - name: Create debug keystore
         run: |
           mkdir -p "$HOME/.android"
-
-          keytool -genkeypair \
+          keytool -genkeypair -v \
             -keystore "$HOME/.android/debug.keystore" \
             -storepass android \
             -alias androiddebugkey \
@@ -65,31 +53,22 @@ jobs:
       - name: Install Godot 4.3
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip
-
           unzip -q Godot_v4.3-stable_linux.x86_64.zip
-
           chmod +x Godot_v4.3-stable_linux.x86_64
-
           sudo mv Godot_v4.3-stable_linux.x86_64 /usr/local/bin/godot
 
       - name: Install Godot Export Templates
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz
-
           mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
-
           unzip -q Godot_v4.3-stable_export_templates.tpz -d /tmp/godot-templates
-
-          cp -r /tmp/godot-templates/templates/* \
-            "$HOME/.local/share/godot/export_templates/4.3.stable/"
+          cp -r /tmp/godot-templates/templates/* "$HOME/.local/share/godot/export_templates/4.3.stable/"
 
       - name: Configure Godot Android
         run: |
           mkdir -p "$HOME/.config/godot"
-
           cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
           [gd_resource type="EditorSettings" format=3]
-
           [resource]
           export/android/android_sdk_path = "$ANDROID_HOME"
           export/android/java_sdk_path = "$JAVA_HOME"
